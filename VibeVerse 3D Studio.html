@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VibeVerse 3D Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+:root{--bg:#07040f;--panel:#110a22;--line:#2a1752;--purple:#8a2be2;--neon:#00e5ff;--text:#d9d3ee}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px system-ui,Segoe UI,sans-serif;overflow:hidden}
+body{display:grid;grid-template-rows:46px 1fr 130px;height:100%}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#0b0618;border-bottom:1px solid var(--line)}
+.logo{letter-spacing:2px;color:#fff}.logo span{color:var(--neon);text-shadow:0 0 8px var(--neon)}
+.bar{display:flex;gap:6px;align-items:center}.sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+main{display:grid;grid-template-columns:210px 1fr 240px;min-height:0}
+aside{background:var(--panel);padding:10px;overflow:auto;border:0 solid var(--line)}
+#left{border-right-width:1px}#right{border-left-width:1px}
+h3{margin:12px 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--neon)}
+#viewport{position:relative;min-width:0;min-height:0}#viewport canvas{display:block;width:100%;height:100%}
+button{background:#1b0f38;color:var(--text);border:1px solid var(--purple);border-radius:4px;padding:6px 10px;cursor:pointer}
+button:hover,button.on{background:var(--purple);color:#fff;box-shadow:0 0 8px var(--purple)}
+button.accent{border-color:var(--neon);color:var(--neon)}button.accent:hover{background:var(--neon);color:#000;box-shadow:0 0 8px var(--neon)}
+button.danger{border-color:#f04;margin-top:12px;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+label{display:block;margin:6px 0}label input:not([type=checkbox]){width:100%}
+input{background:#0b0618;color:var(--text);border:1px solid var(--line);border-radius:3px;padding:4px}
+input[type=range]{padding:0;accent-color:var(--neon)}input[type=color]{height:28px;padding:0}
+.row{display:grid;grid-template-columns:42px 1fr 1fr 1fr;gap:4px;align-items:center;margin:4px 0}.row input{width:100%;min-width:0}
+ul{list-style:none;margin:0;padding:0}li{padding:5px 8px;border-radius:3px;cursor:pointer}li:hover{background:#1b0f38}li.sel{background:var(--purple);color:#fff}
+.hint{color:#8a7fb0;font-size:11px}#props{display:none}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 12px}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ctrl label{margin:0 0 0 8px}#time{color:var(--neon);font-family:monospace;margin-left:auto}
+#track{position:relative;margin-top:14px;height:40px}#scrub{width:100%;margin:0}
+#keys{position:relative;height:16px}
+.key{position:absolute;top:0;width:10px;height:10px;background:var(--neon);transform:translateX(-5px) rotate(45deg);cursor:pointer;box-shadow:0 0 6px var(--neon)}
+.key.cur{background:#fff}
+</style>
+</head>
+<body>
+<header><b class="logo">VIBEVERSE <span>3D STUDIO</span></b>
+  <div class="bar">
+    <button data-mode="translate" class="on">Move</button>
+    <button data-mode="rotate">Rotate</button>
+    <button data-mode="scale">Scale</button>
+    <span class="sep"></span>
+    <button id="save">Save</button><button id="load">Load</button>
+    <button id="export">Export WebM</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </div>
+</header>
+<main>
+  <aside id="left"><h3>Add Object</h3>
+    <div class="grid">
+      <button data-add="cube">Cube</button><button data-add="sphere">Sphere</button>
+      <button data-add="cylinder">Cylinder</button><button data-add="plane">Plane</button>
+    </div>
+    <h3>Scene Objects</h3><ul id="list"></ul>
+    <h3>Lighting</h3>
+    <label>Light intensity <input type="range" id="light" min="0" max="3" step="0.1" value="1"></label>
+    <label><input type="checkbox" id="shadows" checked> Shadows</label>
+    <p class="hint">Left-drag: orbit · Right-drag: pan · Wheel: zoom · Del: delete</p>
+  </aside>
+  <section id="viewport"></section>
+  <aside id="right"><h3>Properties</h3>
+    <div id="props">
+      <label>Name <input id="name"></label>
+      <div class="row"><span>Pos</span><input type="number" step="0.1" id="px"><input type="number" step="0.1" id="py"><input type="number" step="0.1" id="pz"></div>
+      <div class="row"><span>Rot°</span><input type="number" step="5" id="rx"><input type="number" step="5" id="ry"><input type="number" step="5" id="rz"></div>
+      <div class="row"><span>Scale</span><input type="number" step="0.1" id="sx"><input type="number" step="0.1" id="sy"><input type="number" step="0.1" id="sz"></div>
+      <h3>Material</h3>
+      <label>Color <input type="color" id="color"></label>
+      <label>Metalness <input type="range" id="metal" min="0" max="1" step="0.05"></label>
+      <label>Roughness <input type="range" id="rough" min="0" max="1" step="0.05"></label>
+      <button id="del" class="danger">Delete Object</button>
+    </div>
+    <p id="noSel" class="hint">Select an object to edit it.</p>
+  </aside>
+</main>
+<footer>
+  <div class="ctrl">
+    <button id="play">▶ Play</button><button id="pause">❚❚ Pause</button><button id="reset">■ Reset</button>
+    <button id="addKey" class="accent">◆ Add Keyframe</button><button id="delKey">Delete Key</button>
+    <label>Duration(s) <input type="number" id="dur" value="5" min="1" max="60" style="width:60px"></label>
+    <span id="time">0.00s</span>
+  </div>
+  <div id="track"><input type="range" id="scrub" min="0" max="5" step="0.01" value="0"><div id="keys"></div></div>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script>
+// Scene core: renderer, camera, lights, object management. Shared namespace: VV
+const VV = { objs: [], sel: null, needs: true, recording: false, _ev: {} };
+VV.on = (e, f) => (VV._ev[e] = VV._ev[e] || []).push(f);
+VV.emit = e => (VV._ev[e] || []).forEach(f => f());
+
+(function () {
+  const vp = document.getElementById('viewport');
+  // Lightweight settings: no AA, capped pixel ratio, small shadow map
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  vp.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x07040f);
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  cam.position.set(6, 5, 8);
+
+  const orbit = new THREE.OrbitControls(cam, renderer.domElement);
+  orbit.addEventListener('change', () => (VV.needs = true));
+
+  scene.add(new THREE.GridHelper(20, 20, 0x00e5ff, 0x3b1a6b));
+  scene.add(new THREE.AmbientLight(0x8866ff, 0.45));
+  const sun = new THREE.DirectionalLight(0xffffff, 1);
+  sun.position.set(5, 10, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 });
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.35 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true;
+  scene.add(ground);
+
+  const tc = new THREE.TransformControls(cam, renderer.domElement);
+  tc.addEventListener('dragging-changed', e => (orbit.enabled = !e.value));
+  tc.addEventListener('change', () => (VV.needs = true));
+  tc.addEventListener('objectChange', () => VV.emit('transform'));
+  scene.add(tc);
+
+  const geos = {
+    cube: () => new THREE.BoxGeometry(1, 1, 1),
+    sphere: () => new THREE.SphereGeometry(0.6, 24, 16),
+    cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1.2, 24),
+    plane: () => new THREE.PlaneGeometry(2, 2),
+  };
+  const count = {};
+
+  VV.add = function (type, data) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x8a2be2, metalness: 0.3, roughness: 0.5, side: type === 'plane' ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    const m = new THREE.Mesh(geos[type](), mat);
+    m.userData = { type, keys: [] };
+    m.castShadow = m.receiveShadow = true;
+    count[type] = (count[type] || 0) + 1;
+    m.name = type[0].toUpperCase() + type.slice(1) + ' ' + count[type];
+    m.position.y = type === 'plane' ? 0.01 : 0.6;
+    if (type === 'plane') m.rotation.x = -Math.PI / 2;
+    if (data) {
+      m.name = data.name; mat.color.set(data.color); mat.metalness = data.metal; mat.roughness = data.rough;
+      m.position.fromArray(data.p); m.rotation.set(...data.r); m.scale.fromArray(data.s); m.userData.keys = data.keys || [];
+    }
+    scene.add(m); VV.objs.push(m); VV.select(m); VV.emit('list'); VV.needs = true;
+    return m;
+  };
+  VV.select = function (o) {
+    VV.sel = o || null;
+    o ? tc.attach(o) : tc.detach();
+    VV.emit('select'); VV.needs = true;
+  };
+  VV.remove = function (o) {
+    if (!o) return;
+    tc.detach(); scene.remove(o); o.geometry.dispose(); o.material.dispose();
+    VV.objs.splice(VV.objs.indexOf(o), 1); VV.sel = null;
+    VV.emit('select'); VV.emit('list'); VV.needs = true;
+  };
+  VV.clear = () => { [...VV.objs].forEach(VV.remove); };
+  VV.setMode = m => { tc.setMode(m); VV.needs = true; };
+  VV.setLight = v => { sun.intensity = v; VV.needs = true; };
+  VV.setShadows = on => {
+    sun.castShadow = on; ground.visible = on;
+    VV.objs.forEach(o => (o.castShadow = on)); VV.needs = true;
+  };
+  VV.canvas = renderer.domElement;
+
+  // Click-to-select (ignores drags so orbiting doesn't change selection)
+  const ray = new THREE.Raycaster(), p = new THREE.Vector2();
+  let down = null;
+  VV.canvas.addEventListener('pointerdown', e => (down = [e.clientX, e.clientY]));
+  VV.canvas.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || tc.dragging) return;
+    const r = VV.canvas.getBoundingClientRect();
+    p.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(p, cam);
+    const hit = ray.intersectObjects(VV.objs)[0];
+    VV.select(hit ? hit.object : null);
+  });
+
+  function resize() {
+    const w = vp.clientWidth, h = vp.clientHeight;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); VV.needs = true;
+  }
+  new ResizeObserver(resize).observe(vp);
+
+  // Render only when something changed (saves CPU/GPU on laptops)
+  (function loop() {
+    requestAnimationFrame(loop);
+    if (VV.needs || VV.recording) { renderer.render(scene, cam); VV.needs = false; }
+  })();
+})();
+</script>
+<script>
+// Keyframe animation. GSAP drives a single master clock; objects are interpolated from their keys.
+VV.duration = 5;
+VV.clock = { t: 0 };
+VV.tween = null;
+
+const lerpArr = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+
+VV.pose = o => ({ p: o.position.toArray(), r: [o.rotation.x, o.rotation.y, o.rotation.z], s: o.scale.toArray() });
+
+VV.addKey = function (o, t) {
+  if (!o) return;
+  const keys = o.userData.keys;
+  const i = keys.findIndex(k => Math.abs(k.t - t) < 0.02);
+  const k = { t: i >= 0 ? keys[i].t : t, ...VV.pose(o) };
+  i >= 0 ? (keys[i] = k) : keys.push(k);
+  keys.sort((a, b) => a.t - b.t);
+  VV.emit('keys');
+};
+
+VV.delKey = function (o, t) {
+  if (!o) return;
+  o.userData.keys = o.userData.keys.filter(k => Math.abs(k.t - t) > 0.05);
+  VV.emit('keys');
+};
+
+VV.apply = function (t) {
+  VV.objs.forEach(o => {
+    const ks = o.userData.keys;
+    if (!ks.length) return;
+    let a = ks[0], b = ks[0];
+    for (let i = 0; i < ks.length; i++) {
+      if (ks[i].t <= t) a = b = ks[i];
+      if (ks[i].t > t) { b = ks[i]; break; }
+    }
+    const f = b.t === a.t ? 0 : (t - a.t) / (b.t - a.t);
+    const e = f * f * (3 - 2 * f); // smoothstep easing
+    o.position.fromArray(lerpArr(a.p, b.p, e));
+    o.rotation.set(...lerpArr(a.r, b.r, e));
+    o.scale.fromArray(lerpArr(a.s, b.s, e));
+  });
+  VV.clock.t = t; VV.needs = true; VV.emit('time');
+};
+
+VV.play = function (onDone) {
+  if (VV.tween) VV.tween.kill();
+  if (VV.clock.t >= VV.duration) VV.clock.t = 0;
+  VV.tween = gsap.to(VV.clock, {
+    t: VV.duration, duration: VV.duration - VV.clock.t, ease: 'none',
+    onUpdate: () => VV.apply(VV.clock.t),
+    onComplete: () => { VV.tween = null; if (onDone) onDone(); },
+  });
+};
+VV.pause = () => { if (VV.tween) { VV.tween.kill(); VV.tween = null; } };
+VV.reset = () => { VV.pause(); VV.apply(0); };
+</script>
+<script>
+// Project save/load (JSON file + localStorage autosave) and WebM export workflow
+VV.serialize = () => ({
+  app: 'VibeVerse3D', v: 1, duration: VV.duration,
+  light: document.getElementById('light').value, shadows: document.getElementById('shadows').checked,
+  objects: VV.objs.map(o => ({
+    type: o.userData.type, name: o.name, color: '#' + o.material.color.getHexString(),
+    metal: o.material.metalness, rough: o.material.roughness,
+    p: o.position.toArray(), r: [o.rotation.x, o.rotation.y, o.rotation.z], s: o.scale.toArray(),
+    keys: o.userData.keys,
+  })),
+});
+
+VV.deserialize = function (d) {
+  if (!d || d.app !== 'VibeVerse3D') throw new Error('Not a VibeVerse project file');
+  VV.reset(); VV.clear();
+  VV.duration = d.duration || 5;
+  d.objects.forEach(o => VV.add(o.type, o));
+  VV.select(null);
+  document.getElementById('light').value = d.light; VV.setLight(+d.light);
+  document.getElementById('shadows').checked = d.shadows; VV.setShadows(d.shadows);
+  VV.emit('duration'); VV.apply(0); VV.emit('keys');
+};
+
+async function download(blob, name) {
+  try {
+    const d = await claude.use('downloads');
+    if (!d) { alert('File saving is not available in this view.'); return; }
+    await d.save({ filename: name, data: blob });
+  } catch (e) { if (!e || e.code !== 'declined') alert('Save failed: ' + ((e && e.message) || e)); }
+}
+
+VV.saveFile = () => {
+  const json = JSON.stringify(VV.serialize(), null, 1);
+  try { localStorage.setItem('vibeverse_project', json); } catch (e) {}
+  download(new Blob([json], { type: 'application/json' }), 'vibeverse-project.json');
+};
+
+VV.loadFile = file => {
+  const r = new FileReader();
+  r.onload = () => { try { VV.deserialize(JSON.parse(r.result)); } catch (e) { alert('Load failed: ' + e.message); } };
+  r.readAsText(file);
+};
+
+// Export: records the viewport canvas while the animation plays from 0 to the end.
+VV.exportVideo = function () {
+  if (!window.MediaRecorder) return alert('Video export needs a browser with MediaRecorder (Chrome/Edge).');
+  VV.select(null);
+  const mime = ['video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(VV.canvas.captureStream(30), { mimeType: mime, videoBitsPerSecond: 5e6 });
+  const chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => { VV.recording = false; download(new Blob(chunks, { type: 'video/webm' }), 'vibeverse-animation.webm'); };
+  VV.reset(); VV.recording = true; rec.start();
+  setTimeout(() => VV.play(() => setTimeout(() => rec.stop(), 200)), 100);
+};
+</script>
+<script>
+// UI wiring: sidebars, properties, timeline
+const $ = id => document.getElementById(id);
+const D2R = Math.PI / 180;
+
+document.querySelectorAll('[data-add]').forEach(b => (b.onclick = () => VV.add(b.dataset.add)));
+document.querySelectorAll('[data-mode]').forEach(b => (b.onclick = () => {
+  document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b));
+  VV.setMode(b.dataset.mode);
+}));
+
+// ---- Object list
+function refreshList() {
+  const ul = $('list'); ul.innerHTML = '';
+  VV.objs.forEach(o => {
+    const li = document.createElement('li');
+    li.textContent = o.name; li.className = o === VV.sel ? 'sel' : '';
+    li.onclick = () => VV.select(o);
+    ul.appendChild(li);
+  });
+}
+
+// ---- Properties
+const num = ['px', 'py', 'pz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'];
+function refreshProps() {
+  const o = VV.sel;
+  $('props').style.display = o ? 'block' : 'none';
+  $('noSel').style.display = o ? 'none' : 'block';
+  if (!o) return;
+  const v = {
+    px: o.position.x, py: o.position.y, pz: o.position.z,
+    rx: o.rotation.x / D2R, ry: o.rotation.y / D2R, rz: o.rotation.z / D2R,
+    sx: o.scale.x, sy: o.scale.y, sz: o.scale.z,
+  };
+  num.forEach(k => { if (document.activeElement !== $(k)) $(k).value = v[k].toFixed(2); });
+  if (document.activeElement !== $('name')) $('name').value = o.name;
+  $('color').value = '#' + o.material.color.getHexString();
+  $('metal').value = o.material.metalness; $('rough').value = o.material.roughness;
+}
+num.forEach(k => ($(k).oninput = () => {
+  const o = VV.sel; if (!o) return;
+  const n = parseFloat($(k).value); if (isNaN(n)) return;
+  const ax = k[1];
+  if (k[0] === 'p') o.position[ax] = n;
+  else if (k[0] === 'r') o.rotation[ax] = n * D2R;
+  else o.scale[ax] = n || 0.001;
+  VV.needs = true;
+}));
+$('name').oninput = () => { if (VV.sel) { VV.sel.name = $('name').value; refreshList(); } };
+$('color').oninput = () => { if (VV.sel) { VV.sel.material.color.set($('color').value); VV.needs = true; } };
+$('metal').oninput = () => { if (VV.sel) { VV.sel.material.metalness = +$('metal').value; VV.needs = true; } };
+$('rough').oninput = () => { if (VV.sel) { VV.sel.material.roughness = +$('rough').value; VV.needs = true; } };
+$('del').onclick = () => VV.remove(VV.sel);
+$('light').oninput = () => VV.setLight(+$('light').value);
+$('shadows').onchange = () => VV.setShadows($('shadows').checked);
+window.addEventListener('keydown', e => {
+  if (e.key === 'Delete' && !/INPUT/.test(document.activeElement.tagName)) VV.remove(VV.sel);
+});
+
+// ---- Timeline
+function refreshKeys() {
+  const box = $('keys'); box.innerHTML = '';
+  if (!VV.sel) return;
+  VV.sel.userData.keys.forEach(k => {
+    const d = document.createElement('div');
+    d.className = 'key' + (Math.abs(k.t - VV.clock.t) < 0.05 ? ' cur' : '');
+    d.style.left = (k.t / VV.duration) * 100 + '%';
+    d.title = k.t.toFixed(2) + 's';
+    d.onclick = () => { VV.pause(); VV.apply(k.t); };
+    box.appendChild(d);
+  });
+}
+VV.on('time', () => {
+  $('time').textContent = VV.clock.t.toFixed(2) + 's / ' + VV.duration + 's';
+  $('scrub').value = VV.clock.t; refreshKeys(); refreshProps();
+});
+VV.on('duration', () => { $('dur').value = VV.duration; $('scrub').max = VV.duration; refreshKeys(); });
+VV.on('keys', refreshKeys);
+VV.on('list', refreshList);
+VV.on('transform', refreshProps);
+VV.on('select', () => { refreshList(); refreshProps(); refreshKeys(); });
+
+$('scrub').oninput = () => { VV.pause(); VV.apply(+$('scrub').value); };
+$('dur').onchange = () => {
+  VV.duration = Math.max(1, Math.min(60, +$('dur').value || 5));
+  VV.emit('duration');
+};
+$('play').onclick = () => VV.play();
+$('pause').onclick = () => VV.pause();
+$('reset').onclick = () => VV.reset();
+$('addKey').onclick = () => VV.addKey(VV.sel, VV.clock.t);
+$('delKey').onclick = () => VV.delKey(VV.sel, VV.clock.t);
+
+// ---- Project
+$('save').onclick = VV.saveFile;
+$('load').onclick = () => $('file').click();
+$('file').onchange = e => { if (e.target.files[0]) VV.loadFile(e.target.files[0]); e.target.value = ''; };
+$('export').onclick = VV.exportVideo;
+
+// ---- Starter scene
+VV.emit('duration');
+VV.add('plane'); VV.objs[0].scale.set(4, 4, 4);
+VV.add('cube'); VV.objs[1].position.set(-2, 0.5, 0);
+VV.select(null); refreshProps(); VV.emit('time');
+</script>
+</body>
+</html>
